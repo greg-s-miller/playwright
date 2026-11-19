@@ -91,6 +91,56 @@ export class ClaudeGenerator {
   }
 }
 
+export class KiroGenerator {
+  static async init(fullConfig: FullConfigInternal, projectName: string, prompts: boolean) {
+    await initRepo(fullConfig, projectName, {
+      defaultAgentName: 'kiro_default',
+      promptsFolder: prompts ? '.kiro/prompts' : undefined,
+    });
+
+    const agents = await loadAgentSpecs();
+
+    await fs.promises.mkdir('.kiro/agents', { recursive: true });
+    for (const agent of agents)
+      await writeFile(`.kiro/agents/${agent.name}.json`, KiroGenerator.agentSpec(agent), '🤖', 'agent definition');
+
+    initRepoDone();
+  }
+
+  static agentSpec(agent: AgentSpec): string {
+    const kiroToolMap = new Map<string, string>([
+      ['search', 'read'],
+      ['edit', 'write'],
+    ]);
+
+    function asKiroTool(tool: string): string {
+      const [first, second] = tool.split('/');
+      if (!second)
+        return kiroToolMap.get(first) || first;
+      return `@${first}/${second}`;
+    }
+
+    // On Windows, npx resolves to npx.cmd which cannot be executed without shell: true.
+    const mcpServer = process.platform === 'win32'
+      ? { command: 'cmd', args: ['/c', 'npx', 'playwright', 'run-test-mcp-server'] }
+      : { command: 'npx', args: ['playwright', 'run-test-mcp-server'] };
+
+    const examples = agent.examples.length ? ` Examples: ${agent.examples.map(example => `<example>${example}</example>`).join('')}` : '';
+    const spec = {
+      name: agent.name,
+      description: agent.description + examples,
+      prompt: agent.instructions,
+      mcpServers: {
+        'playwright-test': mcpServer,
+      },
+      tools: [...new Set(agent.tools.map(tool => asKiroTool(tool)))],
+      resources: [],
+      includeMcpJson: false,
+    };
+    return JSON.stringify(spec, null, 2);
+  }
+}
+
 export class CodexGenerator {
   static async init(fullConfig: FullConfigInternal, projectName: string, prompts: boolean) {
     await initRepo(fullConfig, projectName, {
