@@ -47,6 +47,10 @@ npx playwright init-agents --loop=codex
 npx playwright init-agents --loop=opencode
 ```
 
+```bash tab=bash-kiro
+npx playwright init-agents --loop=kiro
+```
+
 :::note
 VS Code v1.105 (released October 9, 2025) is needed for the agentic experience to function properly in VS Code.
 :::
